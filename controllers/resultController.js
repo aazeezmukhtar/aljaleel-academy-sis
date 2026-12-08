@@ -1299,13 +1299,15 @@ const approveResults = async (req, res) => {
             COUNT(DISTINCT CASE WHEN LOWER(COALESCE(r.status,''))='submitted' THEN r.student_id END) AS submitted
             FROM results r JOIN students st ON st.id=r.student_id
             WHERE r.class_id=? AND r.subject_id=? AND r.term=? AND r.session=? AND st.school_id=?
-              AND LOWER(COALESCE(st.status, '')) IN ('active', '')`,[class_id,subject_id,term,session,schoolId]);
+              AND LOWER(COALESCE(st.status, '')) IN ('active', '')
+              AND r.student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)`,[class_id,subject_id,term,session,schoolId,class_id,session]);
         if (!Number(expected.total) || Number(pending.total)!==Number(expected.total) || Number(pending.submitted)!==Number(expected.total))
             return res.status(409).json({success:false,message:'Approval requires every recorded result for this subject to be submitted.'});
         const info = await db.run(`UPDATE results SET status='approved', approved_by=?
             WHERE class_id=? AND subject_id=? AND term=? AND session=? AND LOWER(status)='submitted'
-              AND student_id IN (SELECT id FROM students WHERE school_id=? AND LOWER(COALESCE(status,'')) IN ('active',''))`,
-            [user.id,class_id,subject_id,term,session,schoolId]);
+              AND student_id IN (SELECT id FROM students WHERE school_id=? AND LOWER(COALESCE(status,'')) IN ('active',''))
+              AND student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)`,
+            [user.id,class_id,subject_id,term,session,schoolId,class_id,session]);
         res.json({success:true,message:`Approved ${info.changes} results.`});
     } catch(err){ console.error('Approve Error:',err); res.status(500).json({success:false,message:'Database Error'}); }
 };
@@ -1325,13 +1327,15 @@ const lockResults = async (req, res) => {
             COUNT(DISTINCT CASE WHEN LOWER(COALESCE(r.status,''))='approved' THEN r.student_id END) AS approved
             FROM results r JOIN students st ON st.id=r.student_id
             WHERE r.class_id=? AND r.subject_id=? AND r.term=? AND r.session=? AND st.school_id=?
-              AND LOWER(COALESCE(st.status, '')) IN ('active', '')`,[class_id,subject_id,term,session,schoolId]);
+              AND LOWER(COALESCE(st.status, '')) IN ('active', '')
+              AND r.student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)`,[class_id,subject_id,term,session,schoolId,class_id,session]);
         if(!Number(expected.total) || Number(rows.total)!==Number(expected.total) || Number(rows.approved)!==Number(expected.total))
             return res.status(409).json({success:false,message:'Only fully approved subject results can be locked.'});
         const info=await db.run(`UPDATE results SET status='locked'
             WHERE class_id=? AND subject_id=? AND term=? AND session=? AND LOWER(status)='approved'
-              AND student_id IN (SELECT id FROM students WHERE school_id=? AND LOWER(COALESCE(status,'')) IN ('active',''))`,
-            [class_id,subject_id,term,session,schoolId]);
+              AND student_id IN (SELECT id FROM students WHERE school_id=? AND LOWER(COALESCE(status,'')) IN ('active',''))
+              AND student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)`,
+            [class_id,subject_id,term,session,schoolId,class_id,session]);
         res.json({success:true,message:`Locked ${info.changes} results.`});
     }catch(err){console.error('Lock Error:',err);res.status(500).json({success:false,message:'Database Error'});}
 };
@@ -1376,15 +1380,17 @@ const publishBulkResults = async (req, res) => {
                 COUNT(DISTINCT CASE WHEN LOWER(COALESCE(r.status,'')) IN ('approved','locked','published') THEN r.student_id END) AS ready
                 FROM results r JOIN students st ON st.id=r.student_id
                 WHERE r.class_id=? AND r.subject_id=? AND r.term=? AND r.session=? AND st.school_id=?
-                  AND LOWER(COALESCE(st.status, '')) IN ('active', '')`,
-                [class_id,item.subject_id,term,session,schoolId]);
+                  AND LOWER(COALESCE(st.status, '')) IN ('active', '')
+                  AND r.student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)`,
+                [class_id,item.subject_id,term,session,schoolId,class_id,session]);
             if(!Number(expected.total) || Number(state.total)!==Number(expected.total) || Number(state.ready)!==Number(expected.total))
                 return res.status(409).json({success:false,message:'Publication blocked: every assigned subject must have a complete set of approved or locked results.'});
         }
         const info=await db.run(`UPDATE results SET status='published', approved_by=?
             WHERE class_id=? AND term=? AND session=? AND LOWER(status) IN ('approved','locked')
-              AND student_id IN (SELECT id FROM students WHERE school_id=? AND LOWER(COALESCE(status,'')) IN ('active',''))`,
-            [user.id,class_id,term,session,schoolId]);
+              AND student_id IN (SELECT id FROM students WHERE school_id=? AND LOWER(COALESCE(status,'')) IN ('active',''))
+              AND student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)`,
+            [user.id,class_id,term,session,schoolId,class_id,session]);
         res.json({success:true,message:`Published ${info.changes} result entries for the class.`});
     }catch(err){console.error('Bulk Publish Error:',err);res.status(500).json({success:false,message:'Database Error'});}
 };

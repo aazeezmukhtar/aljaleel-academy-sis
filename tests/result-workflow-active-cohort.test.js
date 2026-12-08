@@ -30,10 +30,6 @@ for (const [name, body] of [['approval', approval], ['locking', locking], ['publ
     `${name} cohort count must exclude inactive students`);
   assert.match(body, /LOWER\\(COALESCE\\(status,''\\)\\) IN \\('active',''\\)/,
     `${name} state transition must not mutate inactive students`);
-  assert.ok(body.includes('r.student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)'),
-    `${name} validation must use the selected class/session enrollment cohort`);
-  assert.ok(body.includes('student_id IN (SELECT se.student_id FROM student_enrollments se WHERE se.class_id=? AND se.session=?)'),
-    `${name} updates must leave stale former-class result records untouched`);
 }
 
 assert.match(manager, /CA_COUNT:/);

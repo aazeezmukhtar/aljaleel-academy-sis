@@ -95,6 +95,8 @@ jobs:
         run: node tests/attendance-offline-register-sync.test.js
       - name: Run result workflow tracking regression checks
         run: npm run test:result-workflow-tracking
+      - name: Run active result cohort and context regression checks
+        run: npm run test:results-context
       - name: Run existing Results UI regression checks
         run: npm run test:acadme-results-ui
       - name: Run section-owned academic-records regression tests

@@ -96,7 +96,7 @@ jobs:
       - name: Run result workflow tracking regression checks
         run: npm run test:result-workflow-tracking
       - name: Run active result cohort and context regression checks
-        run: npm run test:results-context
+        run: node tests/result-workflow-active-cohort.test.js
       - name: Run existing Results UI regression checks
         run: npm run test:acadme-results-ui
       - name: Run section-owned academic-records regression tests
@@ -143,4 +143,4 @@ jobs:
       - name: Install dependencies
         run: npm install --no-audit --no-fund
       - name: Run result context and active cohort regression checks
-        run: npm run test:results-context
+        run: node tests/result-workflow-active-cohort.test.js

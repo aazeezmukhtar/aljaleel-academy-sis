@@ -25,4 +25,15 @@ const computeResult = (...scores) => {
     return { total, grade: getGrade(total) };
 };
 
-module.exports = { computeResult, getGrade };
+/**
+ * Competition ranking: equal scores share a position and the next position
+ * skips the tied places (1, 2, 2, 4).
+ */
+const getCompetitionRank = (score, rows, scoreKey) => {
+    if (score === null || score === undefined || !Array.isArray(rows)) return 0;
+    const target = Number(score);
+    if (!Number.isFinite(target)) return 0;
+    return rows.filter(row => Number(row[scoreKey]) > target).length + 1;
+};
+
+module.exports = { computeResult, getGrade, getCompetitionRank };

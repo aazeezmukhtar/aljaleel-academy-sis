@@ -1,6 +1,6 @@
 const db = require('../utils/db');
 const path = require('path');
-const { computeResult, getGrade } = require('../utils/resultHelper');
+const { computeResult, getGrade, getCompetitionRank } = require('../utils/resultHelper');
 const { logAction } = require('../utils/logger');
 const { getEnrolledStudents } = require('../utils/enrollmentHelper');
 const { getAvailableSessions, getCurrentSession, getCurrentTerm } = require('../utils/sessionHelper');
@@ -761,7 +761,7 @@ const getReportCard = async (req, res) => {
         `, [term, session, target_class_id]);
 
         const studentPerf = classPerformance.find(p => p.student_id == student_id);
-        const position = studentPerf ? classPerformance.indexOf(studentPerf) + 1 : 0;
+        const position = studentPerf ? getCompetitionRank(studentPerf.student_total, classPerformance, 'student_total') : 0;
         const classCount = classPerformance.length;
 
         // Attendance
@@ -897,7 +897,7 @@ const getCumulativeReport = async (req, res) => {
         `, [session, target_class_id]);
 
         const studentPerf = sessionPerformance.find(p => p.student_id == student_id);
-        const position = studentPerf ? sessionPerformance.indexOf(studentPerf) + 1 : 0;
+        const position = studentPerf ? getCompetitionRank(studentPerf.session_avg, sessionPerformance, 'session_avg') : 0;
         const classCount = sessionPerformance.length;
 
         const marksAnalysis = [];
@@ -1003,7 +1003,7 @@ const getBulkReport = async (req, res) => {
             `, [class_id, student.id, term, session, class_id]);
 
             const studentPerf = classPerformance.find(p => p.student_id == student.id);
-            const position = studentPerf ? classPerformance.indexOf(studentPerf) + 1 : 0;
+            const position = studentPerf ? getCompetitionRank(studentPerf.student_total, classPerformance, 'student_total') : 0;
 
             const traitRows = await db.all(`
                 SELECT trait_name, score FROM affective_psychomotor
@@ -1104,7 +1104,7 @@ const getBulkCumulative = async (req, res) => {
             });
 
             const studentPerf = sessionPerformance.find(p => p.student_id == student.id);
-            const position = studentPerf ? sessionPerformance.indexOf(studentPerf) + 1 : 0;
+            const position = studentPerf ? getCompetitionRank(studentPerf.session_avg, sessionPerformance, 'session_avg') : 0;
 
             const marksAnalysis = [];
             if (studentPerf) {

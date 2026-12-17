@@ -1,5 +1,6 @@
 const db = require('../utils/db');
 const { plainTextRichText } = require('../utils/richText');
+const { getCompetitionRank } = require('../utils/resultHelper');
 const bcrypt = require('bcryptjs');
 const { uploadFile } = require('../utils/storageHelper');
 const { createAttendanceAnalyticsService } = require('../services/attendanceAnalyticsService');
@@ -45,15 +46,16 @@ exports.getDashboard = async (req, res) => {
         SELECT r.class_id, c.name AS class_name, c.section_id, r.session, r.term,
                r.subject_id, sub.name AS subject_name, r.ca1, r.ca2, r.exam, r.total, r.grade
         FROM results r
-        LEFT JOIN classes c ON c.id = r.class_id
+        JOIN classes c ON c.id = r.class_id AND c.school_id = r.school_id
         LEFT JOIN subjects sub ON sub.id = r.subject_id
-        WHERE r.student_id = ? AND r.status IN ('approved', 'published')
+        WHERE r.student_id = ? AND r.school_id = ?
+          AND r.status IN ('approved', 'published')
         ORDER BY r.session DESC,
                  CASE LOWER(r.term)
                    WHEN '3rd term' THEN 3 WHEN '2nd term' THEN 2 WHEN '1st term' THEN 1 ELSE 0
                  END DESC,
                  r.id DESC
-    `, [studentId]);
+    `, [studentId, schoolId]);
 
     // Fetch fee payments
     const payments = await db.all(`
@@ -137,7 +139,7 @@ exports.getDashboard = async (req, res) => {
         const latestPeriod = await db.get(`
             SELECT r.session, r.term
             FROM results r
-            WHERE r.student_id = ? AND r.class_id = ?
+            WHERE r.student_id = ? AND r.school_id = ? AND r.class_id = ?
               AND r.status IN ('approved', 'published')
               AND r.total IS NOT NULL
             ORDER BY r.session DESC,
@@ -146,14 +148,14 @@ exports.getDashboard = async (req, res) => {
                      END DESC,
                      r.id DESC
             LIMIT 1
-        `, [studentId, section.class_id]);
+        `, [studentId, schoolId, section.class_id]);
         if (!latestPeriod) {
             dashboardSectionStats.push({
                 sectionId: Number(section.section_id), sectionName: section.section_name || 'Section',
                 classId: Number(section.class_id), className: section.class_name,
                 session: section.current_session, term: section.current_term,
                 resultSession: null, resultTerm: null, classSize: 0, position: null,
-                studentAverage: null, classAverage: null, subjectsTaken: 0, subjectInsights: []
+                studentAverage: null, classAverage: null, subjectsTaken: 0, subjectInsights: [], sectionResults: []
             });
             continue;
         }
@@ -190,17 +192,29 @@ exports.getDashboard = async (req, res) => {
                 ORDER BY (AVG(CASE WHEN r.student_id = ? THEN r.total END) - AVG(r.total)) DESC
             `, [studentId, section.class_id, latestPeriod.session, latestPeriod.term, studentId, studentId]);
         }
+        const sectionResults = await db.all(`
+            SELECT r.class_id, c.name AS class_name, c.section_id, r.session, r.term,
+                   r.subject_id, sub.name AS subject_name, r.ca1, r.ca2, r.exam, r.total, r.grade
+            FROM results r
+            JOIN classes c ON c.id = r.class_id AND c.school_id = r.school_id
+            LEFT JOIN subjects sub ON sub.id = r.subject_id
+            WHERE r.student_id = ? AND r.school_id = ? AND r.class_id = ?
+              AND r.session = ? AND r.term = ?
+              AND r.status IN ('approved', 'published')
+            ORDER BY sub.name ASC, r.id DESC
+        `, [studentId, schoolId, section.class_id, latestPeriod.session, latestPeriod.term]);
         dashboardSectionStats.push({
             sectionId: Number(section.section_id), sectionName: section.section_name || 'Section',
             classId: Number(section.class_id), className: section.class_name,
             session: section.current_session, term: section.current_term,
             resultSession: latestPeriod.session, resultTerm: latestPeriod.term,
             classSize: cohortRows ? cohortRows.length : 0,
-            position: ownIndex >= 0 ? ownIndex + 1 : null,
+            position: ownRow ? getCompetitionRank(ownRow.average_score, cohortRows, 'average_score') : null,
             studentAverage: ownRow ? Number(ownRow.average_score) : null,
             classAverage: classAverage === null ? null : Number(classAverage),
             subjectsTaken: ownRow ? Number(ownRow.subjects_taken || 0) : 0,
-            subjectInsights: subjectInsights || []
+            subjectInsights: subjectInsights || [],
+            sectionResults: sectionResults || []
         });
     }
 
@@ -705,7 +719,7 @@ exports.getAcademicsHub = async (req, res) => {
                 if (classPerf.length > 0) {
                     const myPerf = classPerf.find(p => p.student_id == studentId);
                     if (myPerf && latestPosition === null) {
-                        latestPosition = classPerf.indexOf(myPerf) + 1;
+                        latestPosition = getCompetitionRank(myPerf.student_total, classPerf, 'student_total');
                         latestClassCount = classPerf.length;
                     }
                 }
@@ -836,7 +850,7 @@ exports.getAcademicsResults = async (req, res) => {
             `, [selectedTerm, selectedSession, selectedClassId]);
             const myPerf = classPerf.find(p => String(p.student_id) === String(studentId));
             if (myPerf) {
-                position = classPerf.findIndex(p => String(p.student_id) === String(studentId)) + 1;
+                position = getCompetitionRank(myPerf.student_total, classPerf, 'student_total');
                 classCount = classPerf.length;
             }
         }

@@ -1003,7 +1003,7 @@ const getBulkReport = async (req, res) => {
             `, [class_id, student.id, term, session, class_id]);
 
             const studentPerf = classPerformance.find(p => p.student_id == student.id);
-            const position = studentPerf ? classPerformance.indexOf(studentPerf) + 1 : 0;
+            const position = studentPerf ? getCompetitionRank(studentPerf.student_total, classPerformance, 'student_total') : 0;
 
             const traitRows = await db.all(`
                 SELECT trait_name, score FROM affective_psychomotor
@@ -1104,7 +1104,7 @@ const getBulkCumulative = async (req, res) => {
             });
 
             const studentPerf = sessionPerformance.find(p => p.student_id == student.id);
-            const position = studentPerf ? sessionPerformance.indexOf(studentPerf) + 1 : 0;
+            const position = studentPerf ? getCompetitionRank(studentPerf.session_avg, sessionPerformance, 'session_avg') : 0;
 
             const marksAnalysis = [];
             if (studentPerf) {

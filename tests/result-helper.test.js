@@ -2,7 +2,7 @@
 
 // Pure unit tests for result scoring. No database, session, or production services.
 const assert = require('assert');
-const { computeResult, getGrade } = require('../utils/resultHelper');
+const { computeResult, getGrade, getCompetitionRank } = require('../utils/resultHelper');
 
 const cases = [
   { total: 100, grade: 'A' },
@@ -32,4 +32,18 @@ assert.deepStrictEqual(computeResult(null, 40, undefined), { total: 40, grade: '
 assert.deepStrictEqual(computeResult(undefined, null, ''), { total: null, grade: null });
 assert.deepStrictEqual(computeResult('invalid', 10, 20), { total: 30, grade: 'E' });
 
-console.log('Result helper unit tests passed (grade boundaries and score input handling).');
+const rankingRows = [
+  { student_id: 1, score: 550 },
+  { student_id: 2, score: 545 },
+  { student_id: 3, score: 539 },
+  { student_id: 4, score: '539' },
+  { student_id: 5, score: 530 }
+];
+assert.strictEqual(getCompetitionRank(550, rankingRows, 'score'), 1);
+assert.strictEqual(getCompetitionRank(545, rankingRows, 'score'), 2);
+assert.strictEqual(getCompetitionRank(539, rankingRows, 'score'), 3);
+assert.strictEqual(getCompetitionRank('539', rankingRows, 'score'), 3);
+assert.strictEqual(getCompetitionRank(530, rankingRows, 'score'), 5);
+assert.strictEqual(getCompetitionRank(null, rankingRows, 'score'), 0);
+
+console.log('Result helper unit tests passed (grade boundaries, score input handling, and competition ranking).');

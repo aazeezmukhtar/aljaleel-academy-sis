@@ -26,7 +26,13 @@ assert.match(cumulative, /class_id = \?[\s\S]*?status IN \('approved', 'publishe
 
 const dashboardQuery = portal.slice(portal.indexOf('const results = await db.all'), portal.indexOf('// Fetch fee payments'));
 assert.match(dashboardQuery, /r\.class_id/);
-assert.match(dashboardQuery, /GROUP BY r\.class_id/);
+assert.match(dashboardQuery, /JOIN classes c ON c\.id = r\.class_id AND c\.school_id = \?/);
+assert.doesNotMatch(dashboardQuery, /r\.school_id/);
+
+const dashboard = portal.slice(portal.indexOf('exports.getDashboard'), portal.indexOf('exports.getProfile'));
+assert.doesNotMatch(dashboard, /r\.school_id/, 'results table must not be assumed to contain school_id');
+assert.match(dashboard, /JOIN classes c ON c\.id = r\.class_id AND c\.school_id = \?/);
+assert.match(dashboard, /JOIN students st ON st\.id = r\.student_id AND st\.school_id = c\.school_id/);
 
 const traitForm = results.slice(results.indexOf('const getTraitsForm'), results.indexOf('const saveTraits'));
 assert.match(traitForm, /ap\.class_id = \?/);
